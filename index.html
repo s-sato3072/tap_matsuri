@@ -72,9 +72,10 @@
   .overlay{
     position:fixed;inset:0;z-index:10;
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:18px;background:rgba(11,10,30,.85);backdrop-filter:blur(3px);
+    gap:16px;background:rgba(11,10,30,.85);backdrop-filter:blur(3px);
     text-align:center;padding:24px;
     transition:opacity .4s;
+    overflow-y:auto;
   }
   .overlay.hide{opacity:0;pointer-events:none}
   #title{
@@ -106,11 +107,11 @@
 
   /* ── ゲームオーバー ── */
   #over-title{
-    font-size:42px;color:var(--lantern-hot);
+    font-size:40px;color:var(--lantern-hot);
     text-shadow:0 0 24px rgba(255,107,87,.55);letter-spacing:.1em;
   }
   .over-stat{font-size:14px;color:var(--mist);letter-spacing:.2em}
-  #over-score{font-size:56px;color:var(--lantern);text-shadow:0 0 20px rgba(255,179,71,.5);line-height:1.1}
+  #over-score{font-size:52px;color:var(--lantern);text-shadow:0 0 20px rgba(255,179,71,.5);line-height:1.1}
   #over-detail{font-size:14px;color:var(--moon);line-height:2}
   .btn{
     font-family:inherit;font-size:16px;
@@ -127,16 +128,17 @@
 
   /* ── 共有ボタン ── */
   #share-label{font-size:11px;letter-spacing:.3em;color:var(--mist)}
-  #share-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  #share-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw}
   .share-btn{
     font-family:inherit;font-size:14px;letter-spacing:.05em;
     display:inline-flex;align-items:center;gap:8px;
-    padding:10px 20px;border-radius:999px;cursor:pointer;
+    padding:10px 18px;border-radius:999px;cursor:pointer;
     border:1px solid var(--mist);background:rgba(90,84,136,.18);color:var(--moon);
   }
   .share-btn:hover,.share-btn:focus-visible{border-color:var(--moon);outline:none}
   .share-btn.x{border-color:#8899a6}
   .share-btn.line{border-color:#06c755;color:#7fe0a8}
+  .share-btn.card{border-color:var(--gold);color:var(--gold)}
   .share-btn svg{width:16px;height:16px;fill:currentColor}
   @media (prefers-reduced-motion:reduce){
     #flash.on{animation:none}
@@ -145,7 +147,7 @@
     #title{font-size:34px}
     #rule{font-size:11px;line-height:1.7}
     .diff-btn{padding:9px 14px;font-size:14px}
-    #over-score{font-size:44px}
+    #over-score{font-size:42px}
   }
 </style>
 </head>
@@ -198,6 +200,10 @@
   <div id="over-detail"></div>
   <div id="share-label">── 結果をシェア ──</div>
   <div id="share-row">
+    <button id="btn-share-card" class="share-btn card">
+      <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg>
+      画像で共有
+    </button>
     <button id="btn-share-x" class="share-btn x">
       <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
       Xに投稿
@@ -205,10 +211,6 @@
     <button id="btn-share-line" class="share-btn line">
       <svg viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 5.66 2 10.17c0 4.04 3.58 7.42 8.42 8.06.33.07.78.22.9.5.1.26.07.66.03.92l-.14.87c-.05.26-.21 1.02.9.56 1.1-.47 5.95-3.5 8.12-6C21.7 13.36 22 11.83 22 10.17 22 5.66 17.523 2 12 2zM8.6 12.7H6.5a.5.5 0 0 1-.5-.5V8.4a.5.5 0 0 1 1 0v3.3h1.6a.5.5 0 0 1 0 1zm1.9-.5a.5.5 0 0 1-1 0V8.4a.5.5 0 0 1 1 0v3.8zm4.8 0a.5.5 0 0 1-.9.3l-2-2.7v2.4a.5.5 0 0 1-1 0V8.4a.5.5 0 0 1 .9-.3l2 2.7V8.4a.5.5 0 0 1 1 0v3.8zm3.2-2.4a.5.5 0 0 1 0 1h-1.6v.9h1.6a.5.5 0 0 1 0 1h-2.1a.5.5 0 0 1-.5-.5V8.4a.5.5 0 0 1 .5-.5h2.1a.5.5 0 0 1 0 1h-1.6v.9h1.6z"/></svg>
       LINEで送る
-    </button>
-    <button id="btn-share-native" class="share-btn" hidden>
-      <svg viewBox="0 0 24 24"><path d="M18 16.08a2.9 2.9 0 0 0-1.96.77L8.91 12.7a3.27 3.27 0 0 0 0-1.4l7.05-4.11A2.99 2.99 0 1 0 15 5a3.4 3.4 0 0 0 .05.54L8.04 9.65a3 3 0 1 0 0 4.7l7.12 4.16a2.82 2.82 0 0 0-.08.61 2.92 2.92 0 1 0 2.92-3.04z"/></svg>
-      その他で共有
     </button>
   </div>
   <button id="btn-retry" class="btn primary">もう一度</button>
@@ -218,7 +220,6 @@
 <script>
 (() => {
   // ゲームを Web に公開したら、その URL をここに設定すると共有文面に含まれます。
-  // 例: const PLAY_URL = 'https://example.github.io/tap-matsuri/';
   const PLAY_URL = 'https://s-sato3072.github.io/tap_matsuri/';
 
   const cv = document.getElementById('cv');
@@ -282,9 +283,10 @@
   let mode = MODES.normal;
   let running = false;
   let score = 0, best = 0, combo = 0, miss = 0;
+  let maxCombo = 0;
   let orbs = [], parts = [], floats = [];
   let elapsed = 0, spawnTimer = 0, last = 0;
-  let lastResult = null; // 共有用の直近結果
+  let lastResult = null;
 
   const COLORS = ['#ffb347', '#ff6b57', '#ffd77a', '#ff8fa3'];
   const lerp = (a, b, p) => a + (b - a) * p;
@@ -363,6 +365,7 @@
     score += gain;
     if (score > best) best = score;
     combo++;
+    if (combo > maxCombo) maxCombo = combo;
     updateHud();
     floats.push({
       x: o.x, y: o.y - o.r, t: 0,
@@ -403,7 +406,7 @@
 
   // ── 進行制御 ───────────────────────
   function startGame(){
-    score = 0; combo = 0; miss = 0;
+    score = 0; combo = 0; miss = 0; maxCombo = 0;
     orbs = []; parts = []; floats = [];
     elapsed = 0; spawnTimer = 0;
     elModeTag.textContent = mode.label;
@@ -419,13 +422,14 @@
     running = false;
     const mm = Math.floor(elapsed / 60), ss = Math.floor(elapsed % 60);
     lastResult = {
-      score, mode: mode.label,
+      score, maxCombo, mode: mode.label,
       time: mm + '分' + String(ss).padStart(2, '0') + '秒',
+      date: new Date(),
     };
     elOverScore.textContent = score.toLocaleString();
     elOverDetail.innerHTML =
       '難易度:' + mode.label + '/生存 ' + lastResult.time + '<br>' +
-      'BEST:' + best.toLocaleString();
+      '最大コンボ:×' + maxCombo + '/BEST:' + best.toLocaleString();
     elOver.classList.remove('hide');
   }
 
@@ -441,7 +445,7 @@
     elStart.classList.remove('hide');
   });
 
-  // ── 共有 ─────────────────────────
+  // ── テキスト共有 ───────────────────
   function shareText(){
     if (!lastResult) return '';
     let t = '『タップ祭』で ' + lastResult.score.toLocaleString() + ' 点!\n'
@@ -458,13 +462,120 @@
     const url = 'https://line.me/R/share?text=' + encodeURIComponent(shareText());
     window.open(url, '_blank', 'noopener');
   });
-  const btnNative = document.getElementById('btn-share-native');
-  if (navigator.share){
-    btnNative.hidden = false;
-    btnNative.addEventListener('click', () => {
-      navigator.share({ text: shareText() }).catch(() => {});
-    });
+
+  // ── 結果カード画像の生成と共有 ─────────
+  function drawCardLantern(c, x, y, r, color, alpha){
+    c.save();
+    c.globalAlpha = alpha;
+    const g = c.createRadialGradient(x, y, r * .2, x, y, r * 1.8);
+    g.addColorStop(0, color + 'bb');
+    g.addColorStop(1, 'transparent');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(x, y, r * 1.8, 0, 7); c.fill();
+    c.fillStyle = color;
+    c.beginPath(); c.ellipse(x, y, r, r * .88, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(20,18,48,.35)';
+    c.lineWidth = r * .04;
+    for (let i = -2; i <= 2; i++){
+      const ry = r * .88 * (i / 3);
+      const rx = Math.sqrt(Math.max(0, 1 - (ry / (r * .88)) ** 2)) * r;
+      c.beginPath(); c.moveTo(x - rx, y + ry); c.lineTo(x + rx, y + ry); c.stroke();
+    }
+    c.fillStyle = '#2a2450';
+    c.fillRect(x - r * .35, y - r * .88 - r * .14, r * .7, r * .14);
+    c.fillRect(x - r * .35, y + r * .88,           r * .7, r * .14);
+    c.restore();
   }
+
+  async function makeCardBlob(){
+    await document.fonts.ready;
+    const S = 1080;
+    const card = document.createElement('canvas');
+    card.width = S; card.height = S;
+    const c = card.getContext('2d');
+
+    // 背景
+    const bg = c.createLinearGradient(0, 0, 0, S);
+    bg.addColorStop(0, '#0b0a1e');
+    bg.addColorStop(.55, '#141230');
+    bg.addColorStop(1, '#241d3f');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, S, S);
+
+    // 飾りの提灯
+    drawCardLantern(c, 130, 200, 70, '#ffb347', .9);
+    drawCardLantern(c, 950, 160, 55, '#ff8fa3', .8);
+    drawCardLantern(c, 990, 860, 80, '#ff6b57', .85);
+    drawCardLantern(c, 110, 900, 50, '#ffd77a', .8);
+    drawCardLantern(c, 880, 420, 26, '#9fd8ff', .5);
+
+    // 枠
+    c.strokeStyle = 'rgba(255,179,71,.5)';
+    c.lineWidth = 4;
+    c.strokeRect(36, 36, S - 72, S - 72);
+
+    const F = '"DotGothic16","Meiryo UI",sans-serif';
+    c.textAlign = 'center';
+
+    // タイトル
+    c.fillStyle = '#ffb347';
+    c.shadowColor = 'rgba(255,179,71,.6)';
+    c.shadowBlur = 30;
+    c.font = '90px ' + F;
+    c.fillText('タップ祭', S / 2, 190);
+    c.shadowBlur = 0;
+    c.fillStyle = '#5a5488';
+    c.font = '26px ' + F;
+    c.fillText('T A P   F E S T I V A L', S / 2, 240);
+
+    // スコア
+    c.fillStyle = '#5a5488';
+    c.font = '30px ' + F;
+    c.fillText('SCORE', S / 2, 400);
+    c.fillStyle = '#ffe066';
+    c.shadowColor = 'rgba(255,224,102,.6)';
+    c.shadowBlur = 36;
+    c.font = '170px ' + F;
+    c.fillText(lastResult.score.toLocaleString(), S / 2, 560);
+    c.shadowBlur = 0;
+
+    // 詳細
+    c.fillStyle = '#f6ead8';
+    c.font = '40px ' + F;
+    c.fillText('難易度:' + lastResult.mode, S / 2, 680);
+    c.fillText('生存 ' + lastResult.time + '/最大コンボ ×' + lastResult.maxCombo, S / 2, 745);
+
+    // 日付とURL
+    const d = lastResult.date;
+    const ds = d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0');
+    c.fillStyle = '#5a5488';
+    c.font = '28px ' + F;
+    c.fillText(ds, S / 2, 950);
+    if (PLAY_URL){
+      c.fillText(PLAY_URL.replace(/^https?:\/\//, ''), S / 2, 995);
+    }
+
+    return new Promise(res => card.toBlob(res, 'image/png'));
+  }
+
+  document.getElementById('btn-share-card').addEventListener('click', async () => {
+    if (!lastResult) return;
+    try {
+      const blob = await makeCardBlob();
+      const file = new File([blob], 'tap-matsuri.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ files: [file], text: shareText() });
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'tap-matsuri.png';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+    } catch (e) {
+      // 共有キャンセル等は無視
+    }
+  });
 
   // ── 入力 ─────────────────────────
   function onTap(px, py){
