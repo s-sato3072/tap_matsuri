@@ -52,6 +52,9 @@
     font-variant-numeric:tabular-nums;
   }
   #best{font-size:16px;color:var(--moon);opacity:.85;font-variant-numeric:tabular-nums}
+  #time-label{margin-top:8px}
+  #time{font-size:22px;color:var(--ghost);font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(159,216,255,.4)}
+  #time.hurry{color:var(--lantern-hot);text-shadow:0 0 12px rgba(255,107,87,.6)}
   #lives{font-size:18px;letter-spacing:.15em;margin-top:6px}
   #lives .on{color:var(--lantern-hot);text-shadow:0 0 8px rgba(255,107,87,.6)}
   #lives .off{color:#3a3560}
@@ -161,6 +164,8 @@
   <div class="hud-block">
     <div class="hud-label">SCORE</div>
     <div id="score">0</div>
+    <div class="hud-label" id="time-label">TIME</div>
+    <div id="time">--</div>
   </div>
   <div class="hud-block right">
     <div class="hud-label">BEST</div>
@@ -179,16 +184,17 @@
   <div id="title">タップ祭<small>TAP FESTIVAL</small></div>
   <div id="rule">
     浮かぶ提灯を 消える前にタップ/連続ヒットでコンボ倍率<br>
-    <span class="g">おばけ提灯</span>はお手付き ── 減点&コンボ切れ/<b>3回でゲームオーバー</b><br>
-    <span class="k">金の提灯</span>は大当たり ── 50点×コンボ
+    <span class="g">おばけ提灯</span>はお手付き ── 減点&コンボ切れ/残機ゼロで終了<br>
+    <span class="k">金の提灯</span>は大当たり/10コンボごとに祝い花火<br>
+    イージー〜ナイトメアは<b>1分間</b>のスコアアタック
   </div>
   <div id="diff-label">── 難易度をえらぶ ──</div>
   <div id="diffs">
-    <button class="diff-btn easy"      data-mode="easy">イージー<small>ゆったり 初めての人に</small></button>
-    <button class="diff-btn"           data-mode="normal">ノーマル<small>標準の祭</small></button>
-    <button class="diff-btn"           data-mode="hard">ハード<small>速い おばけ多め</small></button>
-    <button class="diff-btn nightmare" data-mode="nightmare">ナイトメア<small>悪夢の宵</small></button>
-    <button class="diff-btn infinity"  data-mode="infinity">インフィニティ<small>上限なし 加速は止まらない</small></button>
+    <button class="diff-btn easy"      data-mode="easy">イージー<small>1分・残機3</small></button>
+    <button class="diff-btn"           data-mode="normal">ノーマル<small>1分・残機2</small></button>
+    <button class="diff-btn"           data-mode="hard">ハード<small>1分・残機1</small></button>
+    <button class="diff-btn nightmare" data-mode="nightmare">ナイトメア<small>1分・残機1・提灯が動く</small></button>
+    <button class="diff-btn infinity"  data-mode="infinity">インフィニティ<small>ナイトメアの無制限版・加速は止まらない</small></button>
   </div>
 </div>
 
@@ -215,7 +221,7 @@
       画像を保存
     </button>
   </div>
-  <div id="share-note">※共有メニューが開いたら 送りたいアプリを選んでください</div>
+  <div id="share-note">※共有メニューで送り先を選択/投稿文は自動コピーされます</div>
   <button id="btn-retry" class="btn primary">もう一度</button>
   <button id="btn-select" class="btn ghosty">難易度をえらぶ</button>
 </div>
@@ -228,6 +234,7 @@
   const cv = document.getElementById('cv');
   const ctx = cv.getContext('2d');
   const elScore = document.getElementById('score');
+  const elTime  = document.getElementById('time');
   const elBest  = document.getElementById('best');
   const elLives = document.getElementById('lives');
   const elModeTag = document.getElementById('mode-tag');
@@ -252,34 +259,33 @@
   // ── 難易度定義 ─────────────────────
   const MODES = {
     easy: {
-      label: 'イージー',
+      label: 'イージー', lives: 3, timeLimit: 60,
       gap:[1.5, 0.75], life:[3.0, 1.7], rMin:[40, 32], rMax:[58, 46],
-      ghostMax: 0.18, burstMax: 0.18, cap: 240,
+      ghostMax: 0.18, burstMax: 0.18, cap: 60,
     },
     normal: {
-      label: 'ノーマル',
+      label: 'ノーマル', lives: 2, timeLimit: 60,
       gap:[1.15, 0.48], life:[2.4, 1.05], rMin:[34, 24], rMax:[52, 34],
-      ghostMax: 0.30, burstMax: 0.30, cap: 240,
+      ghostMax: 0.30, burstMax: 0.30, cap: 60,
     },
     hard: {
-      label: 'ハード',
+      label: 'ハード', lives: 1, timeLimit: 60,
       gap:[0.95, 0.40], life:[2.0, 0.90], rMin:[32, 22], rMax:[48, 31],
-      ghostMax: 0.36, burstMax: 0.38, cap: 200,
+      ghostMax: 0.36, burstMax: 0.38, cap: 55,
     },
     nightmare: {
-      label: 'ナイトメア',
+      label: 'ナイトメア', lives: 1, timeLimit: 60, drift: true, driftSpeed: 90,
       gap:[0.72, 0.33], life:[1.6, 0.75], rMin:[28, 20], rMax:[42, 28],
-      ghostMax: 0.42, burstMax: 0.45, cap: 160,
+      ghostMax: 0.42, burstMax: 0.45, cap: 50,
     },
     infinity: {
-      label: 'インフィニティ',
-      gap:[0.90, 0.20], life:[1.9, 0.48], rMin:[30, 16], rMax:[46, 24],
+      label: 'インフィニティ', lives: 1, timeLimit: 0, drift: true, driftSpeed: 140,
+      gap:[0.72, 0.20], life:[1.6, 0.48], rMin:[28, 16], rMax:[42, 24],
       ghostMax: 0.50, burstMax: 0.55, cap: 0, tau: 150,
     },
   };
   const GHOST_START = 5;
   const GHOST_PENALTY = 50;
-  const MAX_MISS = 3;
   const GOLD_RATE = 0.04;
 
   // ── 状態 ─────────────────────────
@@ -336,6 +342,8 @@
            : type === 'ghost' ? '#9fd8ff'
            : COLORS[(Math.random() * COLORS.length) | 0],
       sway: Math.random() * Math.PI * 2,
+      vx: mode.drift ? (Math.random() - .5) * mode.driftSpeed : 0,
+      vy: mode.drift ? (Math.random() - .5) * mode.driftSpeed : 0,
       dead: false,
     });
   }
@@ -360,7 +368,7 @@
       elFlash.classList.add('on');
       floats.push({x: o.x, y: o.y - o.r, t: 0, text: '−' + GHOST_PENALTY, color: '#ff6b6b'});
       burst(o, 10);
-      if (miss >= MAX_MISS) gameOver();
+      if (miss >= mode.lives) gameOver(false);
       return;
     }
     const base = o.type === 'gold' ? 50 : 10;
@@ -376,6 +384,26 @@
       color: o.type === 'gold' ? '#ffe066' : '#f6ead8',
     });
     burst(o, o.type === 'gold' ? 26 : 14);
+    if (combo % 10 === 0) comboFirework(o.x, o.y, combo);
+  }
+
+  const FW_COLORS = ['#ffe066', '#ff8fa3', '#9fd8ff', '#ffb347', '#ffffff'];
+  function comboFirework(x, y, comboNow){
+    // 画面上部寄りに打ち上がる祝い花火
+    const fx = Math.min(Math.max(x, 80), W - 80);
+    const fy = Math.min(Math.max(y - 120, 140), H * .5);
+    for (let i = 0; i < 46; i++){
+      const a = Math.random() * Math.PI * 2;
+      const sp = 120 + Math.random() * 260;
+      parts.push({
+        x: fx, y: fy,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30,
+        t: 0, dur: .7 + Math.random() * .45,
+        color: FW_COLORS[(Math.random() * FW_COLORS.length) | 0],
+        size: 2.5 + Math.random() * 3.5,
+      });
+    }
+    floats.push({x: fx, y: fy, t: 0, text: '×' + comboNow + ' コンボ!', color: '#ffe066'});
   }
 
   function burst(o, n){
@@ -395,8 +423,8 @@
     elScore.textContent = score.toLocaleString();
     elBest.textContent  = best.toLocaleString();
     let hearts = '';
-    for (let i = 0; i < MAX_MISS; i++){
-      hearts += '<span class="' + (i < MAX_MISS - miss ? 'on' : 'off') + '">♥</span>';
+    for (let i = 0; i < mode.lives; i++){
+      hearts += '<span class="' + (i < mode.lives - miss ? 'on' : 'off') + '">♥</span>';
     }
     elLives.innerHTML = hearts;
     if (combo >= 2){
@@ -421,8 +449,9 @@
     requestAnimationFrame(loop);
   }
 
-  function gameOver(){
+  function gameOver(byTime){
     running = false;
+    document.getElementById('over-title').textContent = byTime ? 'タイムアップ' : 'ゲームオーバー';
     const mm = Math.floor(elapsed / 60), ss = Math.floor(elapsed % 60);
     lastResult = {
       score, maxCombo, mode: mode.label, modeKey,
@@ -697,14 +726,44 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
+  const elShareNote = document.getElementById('share-note');
+  let noteTimer = null;
+  function flashNote(msg){
+    elShareNote.textContent = msg;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      elShareNote.textContent = '※共有メニューで送り先を選択/投稿文は自動コピーされます';
+    }, 6000);
+  }
+
+  async function copyShareText(){
+    // LINE や X は画像を渡すと文面を無視するため、貼り付け用にコピーしておく
+    try {
+      await navigator.clipboard.writeText(shareText());
+      flashNote('投稿文をコピーしました ── 送信先で貼り付けできます');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   async function shareWithImage(fallbackUrl){
     if (!lastResult) return;
+    await copyShareText();
     try {
       const blob = await makeCardBlob();
       const file = new File([blob], 'tap-matsuri.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })){
-        // スマホ:共有シートに画像+文面を渡す(シートで送り先アプリを選択)
-        await navigator.share({ files: [file], text: shareText() });
+        // スマホ:共有シートに画像+文面を渡す(文面を使うかは受信アプリ次第)
+        const data = { files: [file], text: shareText() };
+        if (PLAY_URL) data.url = PLAY_URL;
+        try {
+          await navigator.share(data);
+        } catch (err) {
+          if (err && err.name === 'AbortError') return; // ユーザーキャンセル
+          // url 併用非対応の環境向けフォールバック
+          await navigator.share({ files: [file], text: shareText() });
+        }
       } else {
         // PCなど:画像を保存し、投稿画面を開く(手動添付)
         downloadBlob(blob);
@@ -810,6 +869,18 @@
     last = now;
     elapsed += dt;
 
+    // タイマー表示と時間切れ判定
+    if (mode.timeLimit){
+      const remain = Math.max(mode.timeLimit - elapsed, 0);
+      elTime.textContent = Math.ceil(remain);
+      elTime.classList.toggle('hurry', remain <= 10);
+      if (remain <= 0){ gameOver(true); return; }
+    } else {
+      const em = Math.floor(elapsed / 60), es = Math.floor(elapsed % 60);
+      elTime.textContent = em + ':' + String(es).padStart(2, '0');
+      elTime.classList.remove('hurry');
+    }
+
     spawnTimer -= dt;
     if (spawnTimer <= 0){
       trySpawn();
@@ -819,6 +890,15 @@
     for (const o of orbs){
       o.life -= dt;
       if (o.life <= 0) o.dead = true;
+      if (o.vx || o.vy){
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        const m = o.r + 16, topSafe = 120 + o.r;
+        if (o.x < m){ o.x = m; o.vx = Math.abs(o.vx); }
+        if (o.x > W - m){ o.x = W - m; o.vx = -Math.abs(o.vx); }
+        if (o.y < topSafe){ o.y = topSafe; o.vy = Math.abs(o.vy); }
+        if (o.y > H - m){ o.y = H - m; o.vy = -Math.abs(o.vy); }
+      }
     }
     const missed = orbs.some(o => o.dead && o.type !== 'ghost');
     if (missed && combo > 0){ combo = 0; updateHud(); }
