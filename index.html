@@ -274,14 +274,14 @@
       ghostMax: 0.36, burstMax: 0.38, cap: 55,
     },
     nightmare: {
-      label: 'ナイトメア', lives: 1, timeLimit: 60, drift: true, driftSpeed: 90,
-      gap:[0.72, 0.33], life:[1.6, 0.75], rMin:[28, 20], rMax:[42, 28],
-      ghostMax: 0.42, burstMax: 0.45, cap: 50,
+      label: 'ナイトメア', lives: 1, timeLimit: 60, drift: true, driftSpeed: 60,
+      gap:[0.80, 0.38], life:[1.8, 0.95], rMin:[30, 22], rMax:[44, 30],
+      ghostMax: 0.35, burstMax: 0.45, cap: 50,
     },
     infinity: {
-      label: 'インフィニティ', lives: 1, timeLimit: 0, drift: true, driftSpeed: 140,
-      gap:[0.72, 0.20], life:[1.6, 0.48], rMin:[28, 16], rMax:[42, 24],
-      ghostMax: 0.50, burstMax: 0.55, cap: 0, tau: 150,
+      label: 'インフィニティ', lives: 1, timeLimit: 0, drift: true, driftSpeed: 90,
+      gap:[0.80, 0.22], life:[1.8, 0.55], rMin:[30, 17], rMax:[44, 25],
+      ghostMax: 0.45, burstMax: 0.55, cap: 0, tau: 150,
     },
   };
   const GHOST_START = 5;
@@ -289,9 +289,24 @@
   const GOLD_RATE = 0.04;
 
   // ── 状態 ─────────────────────────
+  // ── 自己ベスト保存(ブラウザの localStorage に難易度別で保持) ──
+  const BEST_KEY = 'tapMatsuriBests';
+  function loadBests(){
+    try {
+      const o = JSON.parse(localStorage.getItem(BEST_KEY) || '{}');
+      return { easy:o.easy||0, normal:o.normal||0, hard:o.hard||0, nightmare:o.nightmare||0, infinity:o.infinity||0 };
+    } catch (e){
+      return { easy:0, normal:0, hard:0, nightmare:0, infinity:0 };
+    }
+  }
+  function saveBests(){
+    try { localStorage.setItem(BEST_KEY, JSON.stringify(bests)); } catch (e) {}
+  }
+  const bests = loadBests();
+
   let mode = MODES.normal, modeKey = 'normal';
   let running = false;
-  let score = 0, best = 0, combo = 0, miss = 0;
+  let score = 0, best = 0, combo = 0, miss = 0, prevBest = 0;
   let maxCombo = 0;
   let orbs = [], parts = [], floats = [];
   let elapsed = 0, spawnTimer = 0, last = 0;
@@ -438,6 +453,7 @@
   // ── 進行制御 ───────────────────────
   function startGame(){
     score = 0; combo = 0; miss = 0; maxCombo = 0;
+    best = bests[modeKey]; prevBest = best;
     orbs = []; parts = []; floats = [];
     elapsed = 0; spawnTimer = 0;
     elModeTag.textContent = mode.label;
@@ -458,8 +474,11 @@
       time: mm + '分' + String(ss).padStart(2, '0') + '秒',
       date: new Date(),
     };
+    if (best > bests[modeKey]){ bests[modeKey] = best; saveBests(); }
+    const newRecord = score > prevBest;
     elOverScore.textContent = score.toLocaleString();
     elOverDetail.innerHTML =
+      (newRecord ? '<span style="color:#ffe066">★ 自己ベスト更新!</span><br>' : '') +
       '難易度:' + mode.label + '/生存 ' + lastResult.time + '<br>' +
       '最大コンボ:×' + maxCombo + '/BEST:' + best.toLocaleString();
     elOver.classList.remove('hide');
@@ -472,10 +491,26 @@
     mode = MODES[modeKey];
     startGame();
   });
+  const DIFF_DESC = {
+    easy: '1分・残機3',
+    normal: '1分・残機2',
+    hard: '1分・残機1',
+    nightmare: '1分・残機1・提灯が動く',
+    infinity: 'ナイトメアの無制限版・加速は止まらない',
+  };
+  function refreshDiffBests(){
+    document.querySelectorAll('.diff-btn').forEach(b => {
+      const k = b.dataset.mode, sm = b.querySelector('small');
+      sm.textContent = DIFF_DESC[k] + (bests[k] > 0 ? '/BEST ' + bests[k].toLocaleString() : '');
+    });
+  }
+  refreshDiffBests();
+
   document.getElementById('btn-retry').addEventListener('click', startGame);
   document.getElementById('btn-select').addEventListener('click', () => {
     elOver.classList.add('hide');
     elStart.classList.remove('hide');
+    refreshDiffBests();
   });
 
   // ── 共有文面 ─────────────────────
