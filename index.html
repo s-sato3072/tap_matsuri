@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>タップ祭 — ひたすらタップ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --night:#141230;
+    --night-deep:#0b0a1e;
+    --lantern:#ffb347;
+    --lantern-hot:#ff6b57;
+    --gold:#ffe066;
+    --ghost:#9fd8ff;
+    --moon:#f6ead8;
+    --mist:#5a5488;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    background:var(--night-deep);
+    font-family:'DotGothic16','Meiryo UI',sans-serif;
+    color:var(--moon);
+    user-select:none;-webkit-user-select:none;
+    touch-action:manipulation;
+  }
+  #stage{position:fixed;inset:0;background:linear-gradient(180deg,var(--night-deep) 0%,var(--night) 55%,#241d3f 100%)}
+  canvas{display:block;width:100%;height:100%}
+
+  /* お手付き時の赤フラッシュ */
+  #flash{
+    position:fixed;inset:0;pointer-events:none;z-index:4;
+    background:rgba(255,60,60,.35);opacity:0;
+  }
+  #flash.on{animation:flash .35s ease-out}
+  @keyframes flash{0%{opacity:1}100%{opacity:0}}
+
+  /* ── スコアボード ── */
+  #hud{
+    position:fixed;top:0;left:0;right:0;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    padding:14px 18px;pointer-events:none;z-index:5;
+  }
+  .hud-block{text-align:left}
+  .hud-block.right{text-align:right}
+  .hud-label{font-size:11px;letter-spacing:.25em;color:var(--mist)}
+  #score{
+    font-size:44px;line-height:1;color:var(--lantern);
+    text-shadow:0 0 18px rgba(255,179,71,.55);
+    font-variant-numeric:tabular-nums;
+  }
+  #best{font-size:16px;color:var(--moon);opacity:.85;font-variant-numeric:tabular-nums}
+  #lives{font-size:18px;letter-spacing:.15em;margin-top:6px}
+  #lives .on{color:var(--lantern-hot);text-shadow:0 0 8px rgba(255,107,87,.6)}
+  #lives .off{color:#3a3560}
+  #mode-tag{font-size:11px;color:var(--mist);letter-spacing:.2em;margin-top:4px}
+  #combo-wrap{
+    position:fixed;top:16px;left:50%;transform:translateX(-50%);
+    text-align:center;pointer-events:none;z-index:5;
+    opacity:0;transition:opacity .2s;
+  }
+  #combo-wrap.on{opacity:1}
+  #combo{
+    font-size:30px;color:var(--lantern-hot);
+    text-shadow:0 0 14px rgba(255,107,87,.6);
+  }
+  #combo-label{font-size:11px;letter-spacing:.3em;color:var(--mist)}
+
+  /* ── オーバーレイ共通 ── */
+  .overlay{
+    position:fixed;inset:0;z-index:10;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;background:rgba(11,10,30,.85);backdrop-filter:blur(3px);
+    text-align:center;padding:24px;
+    transition:opacity .4s;
+  }
+  .overlay.hide{opacity:0;pointer-events:none}
+  #title{
+    font-size:48px;color:var(--lantern);
+    text-shadow:0 0 26px rgba(255,179,71,.5);
+    letter-spacing:.08em;
+  }
+  #title small{display:block;font-size:13px;color:var(--mist);letter-spacing:.4em;margin-top:8px}
+  #rule{font-size:13px;line-height:1.9;color:var(--moon)}
+  #rule .g{color:var(--ghost)}
+  #rule .k{color:var(--gold)}
+  #diff-label{font-size:12px;letter-spacing:.3em;color:var(--mist)}
+  #diffs{display:flex;flex-direction:column;gap:10px;width:min(320px,80vw)}
+  .diff-btn{
+    font-family:inherit;font-size:16px;letter-spacing:.1em;
+    color:var(--moon);background:rgba(90,84,136,.18);
+    border:1px solid var(--mist);border-radius:10px;
+    padding:12px 16px;cursor:pointer;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .diff-btn:hover,.diff-btn:focus-visible{background:rgba(255,179,71,.15);border-color:var(--lantern);outline:none}
+  .diff-btn small{font-size:11px;color:var(--mist);letter-spacing:.05em}
+  .diff-btn.easy{border-color:#7fd8a0}
+  .diff-btn.nightmare{border-color:var(--lantern-hot);color:#ffb0a3}
+  .diff-btn.infinity{
+    border-color:var(--gold);color:var(--gold);
+    box-shadow:0 0 14px rgba(255,224,102,.25);
+  }
+
+  /* ── ゲームオーバー ── */
+  #over-title{
+    font-size:42px;color:var(--lantern-hot);
+    text-shadow:0 0 24px rgba(255,107,87,.55);letter-spacing:.1em;
+  }
+  .over-stat{font-size:14px;color:var(--mist);letter-spacing:.2em}
+  #over-score{font-size:56px;color:var(--lantern);text-shadow:0 0 20px rgba(255,179,71,.5);line-height:1.1}
+  #over-detail{font-size:14px;color:var(--moon);line-height:2}
+  .btn{
+    font-family:inherit;font-size:16px;
+    padding:13px 34px;border-radius:999px;border:none;cursor:pointer;
+  }
+  .btn.primary{
+    color:var(--night-deep);background:var(--lantern);
+    box-shadow:0 0 24px rgba(255,179,71,.55);
+  }
+  .btn.ghosty{
+    color:var(--moon);background:transparent;border:1px solid var(--mist);
+  }
+  .btn.ghosty:hover{border-color:var(--moon)}
+
+  /* ── 共有ボタン ── */
+  #share-label{font-size:11px;letter-spacing:.3em;color:var(--mist)}
+  #share-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .share-btn{
+    font-family:inherit;font-size:14px;letter-spacing:.05em;
+    display:inline-flex;align-items:center;gap:8px;
+    padding:10px 20px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--mist);background:rgba(90,84,136,.18);color:var(--moon);
+  }
+  .share-btn:hover,.share-btn:focus-visible{border-color:var(--moon);outline:none}
+  .share-btn.x{border-color:#8899a6}
+  .share-btn.line{border-color:#06c755;color:#7fe0a8}
+  .share-btn svg{width:16px;height:16px;fill:currentColor}
+  @media (prefers-reduced-motion:reduce){
+    #flash.on{animation:none}
+  }
+  @media (max-height:640px){
+    #title{font-size:34px}
+    #rule{font-size:11px;line-height:1.7}
+    .diff-btn{padding:9px 14px;font-size:14px}
+    #over-score{font-size:44px}
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div class="hud-block">
+    <div class="hud-label">SCORE</div>
+    <div id="score">0</div>
+  </div>
+  <div class="hud-block right">
+    <div class="hud-label">BEST</div>
+    <div id="best">0</div>
+    <div id="lives"></div>
+    <div id="mode-tag"></div>
+  </div>
+</div>
+<div id="combo-wrap">
+  <div id="combo">×1</div>
+  <div id="combo-label">COMBO</div>
+</div>
+
+<!-- 開始/難易度選択 -->
+<div id="start" class="overlay">
+  <div id="title">タップ祭<small>TAP FESTIVAL</small></div>
+  <div id="rule">
+    浮かぶ提灯を 消える前にタップ/連続ヒットでコンボ倍率<br>
+    <span class="g">おばけ提灯</span>はお手付き ── 減点&コンボ切れ/<b>3回でゲームオーバー</b><br>
+    <span class="k">金の提灯</span>は大当たり ── 50点×コンボ
+  </div>
+  <div id="diff-label">── 難易度をえらぶ ──</div>
+  <div id="diffs">
+    <button class="diff-btn easy"      data-mode="easy">イージー<small>ゆったり 初めての人に</small></button>
+    <button class="diff-btn"           data-mode="normal">ノーマル<small>標準の祭</small></button>
+    <button class="diff-btn"           data-mode="hard">ハード<small>速い おばけ多め</small></button>
+    <button class="diff-btn nightmare" data-mode="nightmare">ナイトメア<small>悪夢の宵</small></button>
+    <button class="diff-btn infinity"  data-mode="infinity">インフィニティ<small>上限なし 加速は止まらない</small></button>
+  </div>
+</div>
+
+<!-- ゲームオーバー -->
+<div id="over" class="overlay hide">
+  <div id="over-title">ゲームオーバー</div>
+  <div>
+    <div class="over-stat">SCORE</div>
+    <div id="over-score">0</div>
+  </div>
+  <div id="over-detail"></div>
+  <div id="share-label">── 結果をシェア ──</div>
+  <div id="share-row">
+    <button id="btn-share-x" class="share-btn x">
+      <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      Xに投稿
+    </button>
+    <button id="btn-share-line" class="share-btn line">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 5.66 2 10.17c0 4.04 3.58 7.42 8.42 8.06.33.07.78.22.9.5.1.26.07.66.03.92l-.14.87c-.05.26-.21 1.02.9.56 1.1-.47 5.95-3.5 8.12-6C21.7 13.36 22 11.83 22 10.17 22 5.66 17.523 2 12 2zM8.6 12.7H6.5a.5.5 0 0 1-.5-.5V8.4a.5.5 0 0 1 1 0v3.3h1.6a.5.5 0 0 1 0 1zm1.9-.5a.5.5 0 0 1-1 0V8.4a.5.5 0 0 1 1 0v3.8zm4.8 0a.5.5 0 0 1-.9.3l-2-2.7v2.4a.5.5 0 0 1-1 0V8.4a.5.5 0 0 1 .9-.3l2 2.7V8.4a.5.5 0 0 1 1 0v3.8zm3.2-2.4a.5.5 0 0 1 0 1h-1.6v.9h1.6a.5.5 0 0 1 0 1h-2.1a.5.5 0 0 1-.5-.5V8.4a.5.5 0 0 1 .5-.5h2.1a.5.5 0 0 1 0 1h-1.6v.9h1.6z"/></svg>
+      LINEで送る
+    </button>
+    <button id="btn-share-native" class="share-btn" hidden>
+      <svg viewBox="0 0 24 24"><path d="M18 16.08a2.9 2.9 0 0 0-1.96.77L8.91 12.7a3.27 3.27 0 0 0 0-1.4l7.05-4.11A2.99 2.99 0 1 0 15 5a3.4 3.4 0 0 0 .05.54L8.04 9.65a3 3 0 1 0 0 4.7l7.12 4.16a2.82 2.82 0 0 0-.08.61 2.92 2.92 0 1 0 2.92-3.04z"/></svg>
+      その他で共有
+    </button>
+  </div>
+  <button id="btn-retry" class="btn primary">もう一度</button>
+  <button id="btn-select" class="btn ghosty">難易度をえらぶ</button>
+</div>
+
+<script>
+(() => {
+  // ゲームを Web に公開したら、その URL をここに設定すると共有文面に含まれます。
+  // 例: const PLAY_URL = 'https://example.github.io/tap-matsuri/';
+  const PLAY_URL = 'https://s-sato3072.github.io/tap_matsuri/';
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const elScore = document.getElementById('score');
+  const elBest  = document.getElementById('best');
+  const elLives = document.getElementById('lives');
+  const elModeTag = document.getElementById('mode-tag');
+  const elComboWrap = document.getElementById('combo-wrap');
+  const elCombo = document.getElementById('combo');
+  const elStart = document.getElementById('start');
+  const elOver  = document.getElementById('over');
+  const elOverScore = document.getElementById('over-score');
+  const elOverDetail = document.getElementById('over-detail');
+  const elFlash = document.getElementById('flash');
+
+  let W = 0, H = 0, DPR = 1;
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ── 難易度定義 ─────────────────────
+  const MODES = {
+    easy: {
+      label: 'イージー',
+      gap:[1.5, 0.75], life:[3.0, 1.7], rMin:[40, 32], rMax:[58, 46],
+      ghostMax: 0.18, burstMax: 0.18, cap: 240,
+    },
+    normal: {
+      label: 'ノーマル',
+      gap:[1.15, 0.48], life:[2.4, 1.05], rMin:[34, 24], rMax:[52, 34],
+      ghostMax: 0.30, burstMax: 0.30, cap: 240,
+    },
+    hard: {
+      label: 'ハード',
+      gap:[0.95, 0.40], life:[2.0, 0.90], rMin:[32, 22], rMax:[48, 31],
+      ghostMax: 0.36, burstMax: 0.38, cap: 200,
+    },
+    nightmare: {
+      label: 'ナイトメア',
+      gap:[0.72, 0.33], life:[1.6, 0.75], rMin:[28, 20], rMax:[42, 28],
+      ghostMax: 0.42, burstMax: 0.45, cap: 160,
+    },
+    infinity: {
+      label: 'インフィニティ',
+      gap:[0.90, 0.20], life:[1.9, 0.48], rMin:[30, 16], rMax:[46, 24],
+      ghostMax: 0.50, burstMax: 0.55, cap: 0, tau: 150,
+    },
+  };
+  const GHOST_START = 5;
+  const GHOST_PENALTY = 50;
+  const MAX_MISS = 3;
+  const GOLD_RATE = 0.04;
+
+  // ── 状態 ─────────────────────────
+  let mode = MODES.normal;
+  let running = false;
+  let score = 0, best = 0, combo = 0, miss = 0;
+  let orbs = [], parts = [], floats = [];
+  let elapsed = 0, spawnTimer = 0, last = 0;
+  let lastResult = null; // 共有用の直近結果
+
+  const COLORS = ['#ffb347', '#ff6b57', '#ffd77a', '#ff8fa3'];
+  const lerp = (a, b, p) => a + (b - a) * p;
+
+  function progress(){
+    if (mode.cap > 0) return Math.min(elapsed / mode.cap, 1);
+    return 1 - Math.exp(-elapsed / mode.tau);
+  }
+
+  function difficulty(){
+    const p = progress();
+    return {
+      spawnGap: lerp(mode.gap[0],  mode.gap[1],  p),
+      life:     lerp(mode.life[0], mode.life[1], p),
+      rMin:     lerp(mode.rMin[0], mode.rMin[1], p),
+      rMax:     lerp(mode.rMax[0], mode.rMax[1], p),
+      ghostRate: elapsed < GHOST_START ? 0
+               : Math.min(0.10 + p * (mode.ghostMax - 0.10), mode.ghostMax),
+      burstRate: elapsed < 20 ? 0 : p * mode.burstMax,
+      goldRate: GOLD_RATE,
+    };
+  }
+
+  function spawnOrb(forceType){
+    const d = difficulty();
+    let type = forceType;
+    if (!type){
+      const r = Math.random();
+      if (r < d.goldRate) type = 'gold';
+      else if (r < d.goldRate + d.ghostRate) type = 'ghost';
+      else type = 'normal';
+    }
+    const r = d.rMin + Math.random() * (d.rMax - d.rMin);
+    const m = r + 24;
+    const topSafe = 120;
+    orbs.push({
+      x: m + Math.random() * (W - m * 2),
+      y: topSafe + m + Math.random() * (H - topSafe - m * 2),
+      r,
+      life:    type === 'gold' ? d.life * 0.65 : type === 'ghost' ? d.life * 1.3 : d.life,
+      maxLife: type === 'gold' ? d.life * 0.65 : type === 'ghost' ? d.life * 1.3 : d.life,
+      type,
+      color: type === 'gold'  ? '#ffe066'
+           : type === 'ghost' ? '#9fd8ff'
+           : COLORS[(Math.random() * COLORS.length) | 0],
+      sway: Math.random() * Math.PI * 2,
+      dead: false,
+    });
+  }
+
+  function trySpawn(){
+    const d = difficulty();
+    spawnOrb();
+    if (Math.random() < d.burstRate){
+      const extra = 1 + (Math.random() < 0.4 ? 1 : 0);
+      for (let i = 0; i < extra; i++) spawnOrb('normal');
+    }
+  }
+
+  function popOrb(o){
+    if (o.type === 'ghost'){
+      miss++;
+      score = Math.max(0, score - GHOST_PENALTY);
+      combo = 0;
+      updateHud();
+      elFlash.classList.remove('on');
+      void elFlash.offsetWidth;
+      elFlash.classList.add('on');
+      floats.push({x: o.x, y: o.y - o.r, t: 0, text: '−' + GHOST_PENALTY, color: '#ff6b6b'});
+      burst(o, 10);
+      if (miss >= MAX_MISS) gameOver();
+      return;
+    }
+    const base = o.type === 'gold' ? 50 : 10;
+    const gain = base * Math.max(combo, 1);
+    score += gain;
+    if (score > best) best = score;
+    combo++;
+    updateHud();
+    floats.push({
+      x: o.x, y: o.y - o.r, t: 0,
+      text: '+' + gain,
+      color: o.type === 'gold' ? '#ffe066' : '#f6ead8',
+    });
+    burst(o, o.type === 'gold' ? 26 : 14);
+  }
+
+  function burst(o, n){
+    for (let i = 0; i < n; i++){
+      const a = Math.random() * Math.PI * 2;
+      const sp = 60 + Math.random() * 180;
+      parts.push({
+        x: o.x, y: o.y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+        t: 0, dur: .5 + Math.random() * .3,
+        color: o.color, size: 2 + Math.random() * 3,
+      });
+    }
+  }
+
+  function updateHud(){
+    elScore.textContent = score.toLocaleString();
+    elBest.textContent  = best.toLocaleString();
+    let hearts = '';
+    for (let i = 0; i < MAX_MISS; i++){
+      hearts += '<span class="' + (i < MAX_MISS - miss ? 'on' : 'off') + '">♥</span>';
+    }
+    elLives.innerHTML = hearts;
+    if (combo >= 2){
+      elCombo.textContent = '×' + combo;
+      elComboWrap.classList.add('on');
+    } else {
+      elComboWrap.classList.remove('on');
+    }
+  }
+
+  // ── 進行制御 ───────────────────────
+  function startGame(){
+    score = 0; combo = 0; miss = 0;
+    orbs = []; parts = []; floats = [];
+    elapsed = 0; spawnTimer = 0;
+    elModeTag.textContent = mode.label;
+    updateHud();
+    elStart.classList.add('hide');
+    elOver.classList.add('hide');
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver(){
+    running = false;
+    const mm = Math.floor(elapsed / 60), ss = Math.floor(elapsed % 60);
+    lastResult = {
+      score, mode: mode.label,
+      time: mm + '分' + String(ss).padStart(2, '0') + '秒',
+    };
+    elOverScore.textContent = score.toLocaleString();
+    elOverDetail.innerHTML =
+      '難易度:' + mode.label + '/生存 ' + lastResult.time + '<br>' +
+      'BEST:' + best.toLocaleString();
+    elOver.classList.remove('hide');
+  }
+
+  document.getElementById('diffs').addEventListener('click', e => {
+    const btn = e.target.closest('.diff-btn');
+    if (!btn) return;
+    mode = MODES[btn.dataset.mode];
+    startGame();
+  });
+  document.getElementById('btn-retry').addEventListener('click', startGame);
+  document.getElementById('btn-select').addEventListener('click', () => {
+    elOver.classList.add('hide');
+    elStart.classList.remove('hide');
+  });
+
+  // ── 共有 ─────────────────────────
+  function shareText(){
+    if (!lastResult) return '';
+    let t = '『タップ祭』で ' + lastResult.score.toLocaleString() + ' 点!\n'
+          + '難易度:' + lastResult.mode + '/生存 ' + lastResult.time + '\n'
+          + '#タップ祭';
+    if (PLAY_URL) t += '\n' + PLAY_URL;
+    return t;
+  }
+  document.getElementById('btn-share-x').addEventListener('click', () => {
+    const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText());
+    window.open(url, '_blank', 'noopener');
+  });
+  document.getElementById('btn-share-line').addEventListener('click', () => {
+    const url = 'https://line.me/R/share?text=' + encodeURIComponent(shareText());
+    window.open(url, '_blank', 'noopener');
+  });
+  const btnNative = document.getElementById('btn-share-native');
+  if (navigator.share){
+    btnNative.hidden = false;
+    btnNative.addEventListener('click', () => {
+      navigator.share({ text: shareText() }).catch(() => {});
+    });
+  }
+
+  // ── 入力 ─────────────────────────
+  function onTap(px, py){
+    if (!running) return;
+    for (let i = orbs.length - 1; i >= 0; i--){
+      const o = orbs[i];
+      const dx = px - o.x, dy = py - o.y;
+      if (dx * dx + dy * dy <= (o.r + 12) * (o.r + 12)){
+        orbs.splice(i, 1);
+        popOrb(o);
+        return;
+      }
+    }
+  }
+  cv.addEventListener('pointerdown', e => onTap(e.clientX, e.clientY));
+
+  // ── 描画 ─────────────────────────
+  function drawOrb(o, now){
+    const ratio = o.life / o.maxLife;
+    const sway = Math.sin(now / 600 + o.sway) * (o.type === 'ghost' ? 7 : 4);
+    const x = o.x + sway, y = o.y;
+    const glow = 14 + 26 * ratio;
+
+    ctx.save();
+    if (o.type === 'ghost') ctx.globalAlpha = 0.9;
+
+    const g = ctx.createRadialGradient(x, y, o.r * .2, x, y, o.r + glow);
+    g.addColorStop(0, o.color + 'cc');
+    g.addColorStop(.6, o.color + '55');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, o.r + glow, 0, 7); ctx.fill();
+
+    ctx.fillStyle = o.color;
+    ctx.beginPath(); ctx.ellipse(x, y, o.r, o.r * .88, 0, 0, 7); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(20,18,48,.35)';
+    ctx.lineWidth = 1.5;
+    for (let i = -2; i <= 2; i++){
+      const ry = o.r * .88 * (i / 3);
+      const rx = Math.sqrt(Math.max(0, 1 - (ry / (o.r * .88)) ** 2)) * o.r;
+      ctx.beginPath();
+      ctx.moveTo(x - rx, y + ry); ctx.lineTo(x + rx, y + ry);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2a2450';
+    ctx.fillRect(x - o.r * .35, y - o.r * .88 - 6, o.r * .7, 6);
+    ctx.fillRect(x - o.r * .35, y + o.r * .88,     o.r * .7, 6);
+
+    if (o.type === 'ghost'){
+      ctx.fillStyle = '#16324a';
+      ctx.beginPath(); ctx.arc(x - o.r * .32, y - o.r * .1, o.r * .1, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + o.r * .32, y - o.r * .1, o.r * .1, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y + o.r * .3, o.r * .16, 0, Math.PI); ctx.fill();
+    } else if (o.type === 'gold'){
+      const tw = (Math.sin(now / 120) + 1) / 2;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.5 + tw * 0.5) + ')';
+      const sx = x - o.r * .35, sy = y - o.r * .35, s = 5 + tw * 3;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - s); ctx.lineTo(sx + s * .3, sy - s * .3);
+      ctx.lineTo(sx + s, sy); ctx.lineTo(sx + s * .3, sy + s * .3);
+      ctx.lineTo(sx, sy + s); ctx.lineTo(sx - s * .3, sy + s * .3);
+      ctx.lineTo(sx - s, sy); ctx.lineTo(sx - s * .3, sy - s * .3);
+      ctx.closePath(); ctx.fill();
+    }
+
+    if (o.type !== 'ghost'){
+      ctx.strokeStyle = o.type === 'gold'
+        ? 'rgba(255,224,102,' + (0.4 + 0.5 * (1 - ratio)) + ')'
+        : 'rgba(246,234,216,' + (0.25 + 0.5 * (1 - ratio)) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, o.r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function loop(now){
+    if (!running) return;
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    elapsed += dt;
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0){
+      trySpawn();
+      spawnTimer = difficulty().spawnGap;
+    }
+
+    for (const o of orbs){
+      o.life -= dt;
+      if (o.life <= 0) o.dead = true;
+    }
+    const missed = orbs.some(o => o.dead && o.type !== 'ghost');
+    if (missed && combo > 0){ combo = 0; updateHud(); }
+    orbs = orbs.filter(o => !o.dead);
+
+    for (const p of parts){
+      p.t += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 300 * dt;
+    }
+    parts = parts.filter(p => p.t < p.dur);
+
+    for (const f of floats) f.t += dt;
+    floats = floats.filter(f => f.t < 0.9);
+
+    ctx.clearRect(0, 0, W, H);
+    for (const o of orbs) drawOrb(o, now);
+    for (const p of parts){
+      ctx.globalAlpha = 1 - p.t / p.dur;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.globalAlpha = 1;
+    }
+    ctx.font = '20px DotGothic16, "Meiryo UI", sans-serif';
+    ctx.textAlign = 'center';
+    for (const f of floats){
+      ctx.globalAlpha = 1 - f.t / 0.9;
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y - f.t * 40);
+      ctx.globalAlpha = 1;
+    }
+
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
